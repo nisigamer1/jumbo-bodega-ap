@@ -3,6 +3,7 @@ Django settings for config project.
 """
 
 from pathlib import Path
+from datetime import timedelta
 import os
 from dotenv import load_dotenv
 
@@ -12,7 +13,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Cargar variables de entorno desde el archivo .env ubicado en la raíz
 load_dotenv(os.path.join(BASE_DIR, '.env'))
 
-# Constante para los htmls del template 
+# Constante para los htmls del template
 TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
 
 # SECURITY WARNING: keep the secret key used in production secret!
@@ -36,6 +37,10 @@ INSTALLED_APPS = [
     'inventarioapp',
     'bodegaApp',
     'usuarios',
+    'rest_framework',
+    'rest_framework_simplejwt',
+    'drf_spectacular',
+    'api',
 ]
 
 MIDDLEWARE = [
@@ -114,17 +119,68 @@ USE_I18N = True
 USE_TZ = True
 
 
-# Static files (CSS, JavaScript, Images)
+# Static & Media files
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
 
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard'
-
-# --- CAMBIA ESTA LÍNEA ---
 LOGOUT_REDIRECT_URL = '/'
 
-# Configuración de Correo Electrónico (En consola para pruebas locales)
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-DEFAULT_FROM_EMAIL = 'Soporte Portal Jumbo <noreply@jumbo.cl>'
+# Autorizar IP de AWS y localhost para formularios
+CSRF_TRUSTED_ORIGINS = [
+    'http://34.236.27.21',
+    'http://127.0.0.1:8000',
+    'http://localhost:8000',
+]
+
+# Configuración de Correo Real (SMTP Gmail)
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = 'smtp.gmail.com'
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', 'azns09.com@gmail.com')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', 'TU_CLAVE_DE_APLICACION_GMAIL')
+DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
+
+
+# ==========================================
+# DJANGO REST FRAMEWORK + JWT + SWAGGER
+# ==========================================
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ),
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticated',
+    ),
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(hours=2),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
+    'AUTH_HEADER_TYPES': ('Bearer',),
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'API Jumbo Bodega AP',
+    'DESCRIPTION': 'API RESTful con JWT, control por roles y filtrado de datos sensibles.',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SECURITY': [{'BearerAuth': []}],
+    'COMPONENTS': {
+        'securitySchemes': {
+            'BearerAuth': {
+                'type': 'http',
+                'scheme': 'bearer',
+                'bearerFormat': 'JWT',
+            }
+        }
+    },
+}

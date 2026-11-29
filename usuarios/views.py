@@ -1,12 +1,14 @@
+import random
+import datetime
+from django.core.mail import send_mail
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
-from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User, Group
 from django.contrib.auth.forms import AuthenticationForm
 from django.http import JsonResponse
 from django.utils import timezone
-import datetime
 
 from .models import Asistencia, PerfilEmpleado
 from usuarios.forms import EditarUsuarioForm, CrearUsuarioForm
@@ -202,3 +204,50 @@ def eliminar_usuario(request, user_id):
     else:
         messages.error(request, 'No tienes permisos para realizar esta acción.')
     return redirect('mantenedor_usuarios')
+
+
+def recuperar_password(request):
+    if request.method == 'POST':
+        email = request.POST.get('email')
+        try:
+            user = User.objects.get(email=email)
+            nueva_clave = str(random.randint(100000, 999999))
+            user.set_password(nueva_clave)
+            user.save()
+            
+            asunto = 'Restablecimiento de Contraseña - Portal Jumbo'
+            mensaje = (
+                f'Hola {user.username},\n\n'
+                f'Se ha solicitado la recuperación de tu cuenta.\n'
+                f'Tu nueva clave temporal es: {nueva_clave}\n\n'
+                f'Ingresa al sistema y cámbiala lo antes posible.'
+            )
+            
+            send_mail(asunto, mensaje, 'azns09.com@gmail.com', [email], fail_silently=False)
+            messages.success(request, 'Te hemos enviado una nueva clave temporal a tu correo.')
+            return redirect('login')
+        except User.DoesNotExist:
+            messages.error(request, 'No existe ninguna cuenta asociada a ese correo electrónico.')
+            
+    return render(request, 'usuarios/recuperar.html')
+
+
+@login_required(login_url='login')
+def cambiar_password(request):
+    if request.method == 'POST':
+        clave_actual = request.POST.get('clave_actual')
+        nueva_clave = request.POST.get('nueva_clave')
+        confirmar_clave = request.POST.get('confirmar_clave')
+
+        if not request.user.check_password(clave_actual):
+            messages.error(request, 'La contraseña actual es incorrecta.')
+        elif nueva_clave != confirmar_clave:
+            messages.error(request, 'Las contraseñas nuevas no coinciden.')
+        else:
+            request.user.set_password(nueva_clave)
+            request.user.save()
+            update_session_auth_hash(request, request.user)
+            messages.success(request, '¡Tu contraseña ha sido actualizada con éxito!')
+            return redirect('dashboard')
+
+    return render(request, 'usuarios/cambiar_password.html')
