@@ -1,4 +1,4 @@
-from rest_framework import viewsets
+from rest_framework import viewsets, generics
 from rest_framework.permissions import IsAuthenticated
 from bodegaApp.models import Empleado, Producto
 from usuarios.models import Asistencia
@@ -10,39 +10,51 @@ from .serializers import (
     AsistenciaSerializer,
 )
 
-
-class EmpleadoViewSet(viewsets.ModelViewSet):
-    """
-    Mantenedor 1: Empleados (y turnos).
-    - Admin: CRUD completo y ve todos los campos sensibles.
-    - Usuario: Solo lectura y sin campos sensibles (rut / fecha_ingreso).
-    """
+# --- VISTAS ESTILO GUÍA DEL PROFE (Lista y Detalle en navegador DRF) ---
+class EmpleadoListaAPI(generics.ListCreateAPIView):
     queryset = Empleado.objects.all()
     permission_classes = [EsAdminOSoloLectura]
 
     def get_serializer_class(self):
-        if es_admin(self.request.user):
-            return EmpleadoAdminSerializer
-        return EmpleadoPublicoSerializer
+        return EmpleadoAdminSerializer if es_admin(self.request.user) else EmpleadoPublicoSerializer
+
+
+class EmpleadoDetalleAPI(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Empleado.objects.all()
+    permission_classes = [EsAdminOSoloLectura]
+
+    def get_serializer_class(self):
+        return EmpleadoAdminSerializer if es_admin(self.request.user) else EmpleadoPublicoSerializer
+
+
+class ProductoListaAPI(generics.ListCreateAPIView):
+    queryset = Producto.objects.all()
+    serializer_class = ProductoSerializer
+    permission_classes = [EsAdminOSoloLectura]
+
+
+class ProductoDetalleAPI(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Producto.objects.all()
+    serializer_class = ProductoSerializer
+    permission_classes = [EsAdminOSoloLectura]
+
+
+# --- VIEWSETS (Para Swagger completo) ---
+class EmpleadoViewSet(viewsets.ModelViewSet):
+    queryset = Empleado.objects.all()
+    permission_classes = [EsAdminOSoloLectura]
+
+    def get_serializer_class(self):
+        return EmpleadoAdminSerializer if es_admin(self.request.user) else EmpleadoPublicoSerializer
 
 
 class ProductoViewSet(viewsets.ModelViewSet):
-    """
-    Mantenedor 2: Productos.
-    - Admin: CRUD completo.
-    - Usuario: Solo lectura.
-    """
     queryset = Producto.objects.all()
     serializer_class = ProductoSerializer
     permission_classes = [EsAdminOSoloLectura]
 
 
 class AsistenciaViewSet(viewsets.ModelViewSet):
-    """
-    Transacción: Asistencia.
-    - Admin: Ve y gestiona las asistencias de todos.
-    - Usuario: Solo ve y registra sus propias asistencias.
-    """
     serializer_class = AsistenciaSerializer
     permission_classes = [IsAuthenticated]
 

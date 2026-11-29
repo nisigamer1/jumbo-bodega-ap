@@ -33,9 +33,13 @@
                 <!-- RELOJ -->
                 <span id="reloj" class="reloj-digital me-4 fw-bold">00:00:00</span>
                 
-                <span class="text-white me-3">Usuario: {{ request.user.username|title }}</span>
-                <a href="{% url 'salir' %}" class="btn btn-danger btn-sm m-0">
+<span class="text-white me-3">Usuario: {{ request.user.username|title }}</span>
+<a href="{% url 'cambiar_password' %}" class="btn btn-outline-warning btn-sm me-2">
+    <i class="fa-solid fa-key"></i> Cambiar Clave
+</a>
+<a href="{% url 'salir' %}" class="btn btn-danger btn-sm m-0">
     <i class="fa-solid fa-right-from-bracket"></i> Cerrar Sesión
+</a>
 </a>
             </div>
         </div>
@@ -111,7 +115,7 @@
                                 <h5>Mis Turnos</h5>
                                 <p class="text-muted small px-3">Revisa tu horario de trabajo asignado.</p>
                                 <div class="mt-auto">
-                                    <button class="btn btn-outline-info">Ver Horario</button>
+                                <a href="{% url 'mantenedor_turnos' %}" class="btn btn-outline-info">Ver Horario</a>
                                 </div>
                             </div>
                         </div>
@@ -134,7 +138,7 @@
                                 <h5>Asignar Turnos</h5>
                                 <p class="text-muted small px-3">Gestiona los horarios del personal.</p>
                                 <div class="mt-auto">
-                                    <button class="btn btn-outline-warning text-dark">Gestión de Turnos</button>
+                                <a href="{% url 'mantenedor_turnos' %}" class="btn btn-outline-warning text-dark">Gestión de Turnos</a>
                                 </div>
                             </div>
                         </div>
@@ -168,7 +172,7 @@
                                 <h5>Mantenedor Turnos</h5>
                                 <p class="text-muted small px-3">Asignación global de horarios.</p>
                                 <div class="mt-auto">
-                                    <button class="btn btn-outline-success">Administrar Turnos</button>
+                                <a href="{% url 'mantenedor_turnos' %}" class="btn btn-outline-success">Administrar Turnos</a>
                                 </div>
                             </div>
                         </div>

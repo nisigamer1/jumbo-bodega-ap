@@ -17,10 +17,11 @@ Including another URLconf
 from django.urls import path
 from . import views
 
-
 urlpatterns = [
-    path('', views.inicio, name='home_bodega'),                 # <-- Cambiado de 'inicio' a 'home_bodega'
+    path('', views.inicio, name='home_bodega'),
     path('empleados/', views.empleados, name='empleados'),
     path('productos/', views.productos, name='bodega_productos'),
-    path('ahora/', views.ahora, name='bodega_ahora'),           # <-- Cambiado de 'ahora' a 'bodega_ahora'
+    path('ahora/', views.ahora, name='bodega_ahora'),
+    path('turnos/', views.mantenedor_turnos, name='mantenedor_turnos'),
+    path('turnos/eliminar/<int:id>/', views.eliminar_empleado_turno, name='eliminar_empleado_turno'),
 ]

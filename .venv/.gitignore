@@ -12,3 +12,7 @@ db.sqlite3
 # Archivos de caché de Python
 __pycache__/
 *.pyc
+
+
+
+EMAIL_HOST_PASSWORD = 'acocqzinsvixocna'
