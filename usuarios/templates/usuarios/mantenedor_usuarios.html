@@ -1,3 +1,4 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -30,8 +31,9 @@
     <!-- Navbar Verde Jumbo -->
     <nav class="navbar navbar-dark navbar-jumbo shadow-sm mb-4">
         <div class="container-fluid px-4">
-            <span class="navbar-brand mb-0 h1 fw-bold">
-                <i class="fa-solid fa-users-gear me-2"></i>Mantenedor de Usuarios | Jumbo
+            <span class="navbar-brand mb-0 h1 fw-bold d-flex align-items-center">
+                <img src="{% static 'images/USUARIO.png' %}" alt="Logo Jumbo" height="34" class="me-2 rounded bg-white p-1">
+                Mantenedor de Usuarios | Jumbo
             </span>
             <div class="d-flex gap-2">
                 <a href="/turnos/" class="btn btn-outline-light btn-sm">
@@ -88,6 +90,9 @@
                             <td class="text-center">
                                 <a href="{% url 'exportar_trabajador_excel' item.user.id %}" class="btn btn-success btn-sm fw-bold me-1" title="Exportar ficha a Excel">
                                     <i class="fa-solid fa-file-excel me-1"></i> Excel
+                                </a>
+                                <a href="{% url 'exportar_trabajador_pdf' item.user.id %}" class="btn btn-secondary btn-sm fw-bold me-1" title="Exportar ficha a PDF">
+                                    <i class="fa-solid fa-file-pdf me-1"></i> PDF
                                 </a>
                                 <a href="{% url 'editar_usuario' item.user.id %}" class="btn btn-warning btn-sm fw-bold text-dark me-1">
                                     <i class="fa-solid fa-pen-to-square me-1"></i> Editar

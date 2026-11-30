@@ -1,6 +1,10 @@
+import os
 import random
 import datetime
 import openpyxl
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+
+from django.conf import settings
 from django.core.mail import send_mail
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.shortcuts import render, redirect, get_object_or_404
@@ -10,6 +14,10 @@ from django.contrib.auth.models import User, Group
 from django.contrib.auth.forms import AuthenticationForm
 from django.http import JsonResponse, HttpResponse
 from django.utils import timezone
+
+from reportlab.lib.pagesizes import letter
+from reportlab.lib import colors
+from reportlab.pdfgen import canvas
 
 from .models import Asistencia, PerfilEmpleado
 from usuarios.forms import EditarUsuarioForm, CrearUsuarioForm
@@ -38,6 +46,20 @@ def _asignar_sueldo(perfil, monto):
 def _leer_sueldo(perfil):
     """Lee el sueldo de forma segura."""
     return getattr(perfil, 'sueldo_base', getattr(perfil, 'sueldo', 0))
+
+
+def _buscar_logo_jumbo():
+    """Busca el logo de Jumbo priorizando static/images/USUARIO.png."""
+    rutas_posibles = [
+        os.path.join(settings.BASE_DIR, 'static', 'images', 'USUARIO.png'),
+        os.path.join(settings.BASE_DIR, 'usuarios', 'static', 'images', 'USUARIO.png'),
+        os.path.join(settings.BASE_DIR, 'static', 'img', 'logo_jumbo.png'),
+        os.path.join(settings.BASE_DIR, 'static', 'images', 'jumbo.png'),
+    ]
+    for ruta in rutas_posibles:
+        if os.path.exists(ruta):
+            return ruta
+    return None
 
 
 @login_required(login_url='login')
@@ -260,32 +282,228 @@ def exportar_trabajador_excel(request, user_id):
     perfil = _obtener_o_crear_perfil(usuario)
     sueldo = _leer_sueldo(perfil)
     asistencias = Asistencia.objects.filter(usuario=usuario).order_by('-fecha')
+    grupos = ", ".join(g.name for g in usuario.groups.all()) or "Sin grupo"
 
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = f"Ficha_{usuario.username}"[:31]
 
-    # Encabezado y datos del trabajador
-    ws.append(["FICHA DE TRABAJADOR - PORTAL JUMBO"])
-    ws.append([])
-    ws.append(["Usuario", "Email", "Rol / Grupo", "Sueldo Base"])
-    grupos = ", ".join(g.name for g in usuario.groups.all()) or "Sin grupo"
-    ws.append([usuario.username, usuario.email or "Sin correo", grupos, sueldo])
+    # Estilos corporativos Jumbo
+    fill_jumbo = PatternFill(start_color="00843D", end_color="00843D", fill_type="solid")
+    fill_sub = PatternFill(start_color="E8F5E9", end_color="E8F5E9", fill_type="solid")
+    fill_zebra = PatternFill(start_color="F8F9FA", end_color="F8F9FA", fill_type="solid")
+    font_titulo = Font(name="Calibri", size=14, bold=True, color="FFFFFF")
+    font_header = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    font_subtitulo = Font(name="Calibri", size=11, bold=True, color="00843D")
+    font_bold = Font(name="Calibri", size=11, bold=True, color="212529")
+    font_normal = Font(name="Calibri", size=11, color="212529")
+    borde_fino = Side(border_style="thin", color="CCCCCC")
+    border = Border(left=borde_fino, right=borde_fino, top=borde_fino, bottom=borde_fino)
 
-    # Historial de asistencias
-    ws.append([])
-    ws.append(["HISTORIAL DE ASISTENCIAS"])
-    ws.append(["Fecha", "Hora Entrada", "Hora Salida"])
-    for a in asistencias:
-        ws.append([
-            a.fecha.strftime("%d/%m/%Y"),
-            a.hora_entrada.strftime("%H:%M:%S") if a.hora_entrada else "-",
-            a.hora_salida.strftime("%H:%M:%S") if a.hora_salida else "-",
-        ])
+    # Banner Principal
+    ws.merge_cells("A1:D1")
+    ws["A1"] = "PORTAL JUMBO - FICHA DE TRABAJADOR"
+    ws["A1"].font = font_titulo
+    ws["A1"].fill = fill_jumbo
+    ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[1].height = 30
+
+    ws.merge_cells("A2:D2")
+    ws["A2"] = f"Emitido el {timezone.now().strftime('%d/%m/%Y %H:%M')}"
+    ws["A2"].font = Font(name="Calibri", size=9, italic=True, color="555555")
+    ws["A2"].alignment = Alignment(horizontal="right", vertical="center")
+
+    # Datos del Trabajador
+    headers_emp = ["Usuario", "Correo Electrónico", "Rol / Grupo", "Sueldo Base"]
+    for col, texto in enumerate(headers_emp, start=1):
+        celda = ws.cell(row=4, column=col, value=texto)
+        celda.font = font_header
+        celda.fill = fill_jumbo
+        celda.alignment = Alignment(horizontal="center", vertical="center")
+        celda.border = border
+    ws.row_dimensions[4].height = 22
+
+    datos_emp = [usuario.username, usuario.email or "Sin correo", grupos, sueldo]
+    for col, valor in enumerate(datos_emp, start=1):
+        celda = ws.cell(row=5, column=col, value=valor)
+        celda.font = font_bold if col in (1, 4) else font_normal
+        celda.fill = fill_sub
+        celda.border = border
+        celda.alignment = Alignment(horizontal="center" if col != 2 else "left", vertical="center")
+        if col == 4:
+            celda.number_format = '"$"#,##0'
+    ws.row_dimensions[5].height = 22
+
+    # Historial de Asistencias
+    ws.merge_cells("A7:D7")
+    ws["A7"] = "HISTORIAL DE ASISTENCIAS"
+    ws["A7"].font = font_subtitulo
+    ws["A7"].alignment = Alignment(horizontal="left", vertical="center")
+
+    headers_asist = ["Fecha", "Hora Entrada", "Hora Salida", "Estado"]
+    for col, texto in enumerate(headers_asist, start=1):
+        celda = ws.cell(row=8, column=col, value=texto)
+        celda.font = font_header
+        celda.fill = fill_jumbo
+        celda.alignment = Alignment(horizontal="center", vertical="center")
+        celda.border = border
+    ws.row_dimensions[8].height = 22
+
+    fila = 9
+    if asistencias.exists():
+        for idx, a in enumerate(asistencias):
+            estado = "Completo" if (a.hora_entrada and a.hora_salida) else ("En turno" if a.hora_entrada else "Sin registro")
+            valores = [
+                a.fecha.strftime("%d/%m/%Y"),
+                a.hora_entrada.strftime("%H:%M:%S") if a.hora_entrada else "-",
+                a.hora_salida.strftime("%H:%M:%S") if a.hora_salida else "-",
+                estado,
+            ]
+            for col, valor in enumerate(valores, start=1):
+                celda = ws.cell(row=fila, column=col, value=valor)
+                celda.font = font_normal
+                celda.alignment = Alignment(horizontal="center", vertical="center")
+                celda.border = border
+                if idx % 2 == 1:
+                    celda.fill = fill_zebra
+            fila += 1
+    else:
+        ws.merge_cells(f"A{fila}:D{fila}")
+        ws[f"A{fila}"] = "Sin registros de asistencia hasta la fecha."
+        ws[f"A{fila}"].font = Font(name="Calibri", size=10, italic=True, color="777777")
+        ws[f"A{fila}"].alignment = Alignment(horizontal="center", vertical="center")
+
+    # Ancho de columnas cómodo
+    anchos = {"A": 22, "B": 32, "C": 22, "D": 20}
+    for col_letra, ancho in anchos.items():
+        ws.column_dimensions[col_letra].width = ancho
 
     response = HttpResponse(
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
     response["Content-Disposition"] = f'attachment; filename="trabajador_{usuario.username}.xlsx"'
     wb.save(response)
+    return response
+
+
+@login_required(login_url='login')
+def exportar_trabajador_pdf(request, user_id):
+    usuario = get_object_or_404(User, id=user_id)
+    perfil = _obtener_o_crear_perfil(usuario)
+    sueldo = _leer_sueldo(perfil)
+    asistencias = Asistencia.objects.filter(usuario=usuario).order_by('-fecha')
+    grupos = ", ".join(g.name for g in usuario.groups.all()) or "Sin grupo"
+
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="trabajador_{usuario.username}.pdf"'
+
+    p = canvas.Canvas(response, pagesize=letter)
+    ancho, alto = letter
+    verde_jumbo = colors.HexColor("#00843D")
+    verde_claro = colors.HexColor("#E8F5E9")
+    gris_claro = colors.HexColor("#F4F6F9")
+    texto_oscuro = colors.HexColor("#212529")
+
+    # Encabezado Verde Jumbo
+    p.setFillColor(verde_jumbo)
+    p.rect(0, alto - 95, ancho, 95, fill=1, stroke=0)
+
+    # Logo de Jumbo (si existe en static/, si no dibuja insignia corporativa)
+    logo_path = _buscar_logo_jumbo()
+    if logo_path:
+        try:
+            p.drawImage(logo_path, 40, alto - 80, width=65, height=65, preserveAspectRatio=True, mask='auto')
+            x_titulo = 120
+        except Exception:
+            x_titulo = 45
+    else:
+        p.setFillColor(colors.white)
+        p.roundRect(40, alto - 75, 65, 50, 8, fill=1, stroke=0)
+        p.setFillColor(verde_jumbo)
+        p.setFont("Helvetica-Bold", 13)
+        p.drawCentredString(72.5, alto - 55, "JUMBO")
+        x_titulo = 120
+
+    p.setFillColor(colors.white)
+    p.setFont("Helvetica-Bold", 18)
+    p.drawString(x_titulo, alto - 48, "FICHA DE TRABAJADOR")
+    p.setFont("Helvetica", 10)
+    p.drawString(x_titulo, alto - 66, f"Portal de Gestión Bodega Jumbo  |  Emitido: {timezone.now().strftime('%d/%m/%Y %H:%M')}")
+
+    # Tarjeta de Datos Personales
+    y = alto - 130
+    p.setFillColor(verde_claro)
+    p.roundRect(40, y - 95, ancho - 80, 105, 8, fill=1, stroke=0)
+
+    p.setFillColor(verde_jumbo)
+    p.setFont("Helvetica-Bold", 12)
+    p.drawString(55, y - 15, "INFORMACIÓN DEL COLABORADOR")
+
+    p.setFillColor(texto_oscuro)
+    p.setFont("Helvetica-Bold", 11)
+    p.drawString(55, y - 38, "Usuario:")
+    p.drawString(55, y - 58, "Correo Electrónico:")
+    p.drawString(55, y - 78, "Rol / Grupo:")
+    p.drawString(330, y - 38, "Sueldo Base:")
+
+    p.setFont("Helvetica", 11)
+    p.drawString(175, y - 38, str(usuario.username))
+    p.drawString(175, y - 58, str(usuario.email or "Sin correo"))
+    p.drawString(175, y - 78, grupos)
+    p.setFillColor(verde_jumbo)
+    p.setFont("Helvetica-Bold", 13)
+    p.drawString(415, y - 38, f"${sueldo:,.0f}".replace(",", "."))
+
+    # Título tabla de asistencias
+    y -= 130
+    p.setFillColor(verde_jumbo)
+    p.setFont("Helvetica-Bold", 13)
+    p.drawString(40, y, "HISTORIAL DE ASISTENCIAS")
+    y -= 25
+
+    # Cabecera de tabla
+    def dibujar_cabecera_tabla(pos_y):
+        p.setFillColor(verde_jumbo)
+        p.rect(40, pos_y - 5, ancho - 80, 22, fill=1, stroke=0)
+        p.setFillColor(colors.white)
+        p.setFont("Helvetica-Bold", 10)
+        p.drawString(55, pos_y + 2, "Fecha")
+        p.drawString(185, pos_y + 2, "Hora Entrada")
+        p.drawString(320, pos_y + 2, "Hora Salida")
+        p.drawString(450, pos_y + 2, "Estado")
+        return pos_y - 24
+
+    y = dibujar_cabecera_tabla(y)
+
+    if asistencias.exists():
+        for idx, a in enumerate(asistencias):
+            if y < 70:
+                p.showPage()
+                y = alto - 60
+                y = dibujar_cabecera_tabla(y)
+
+            if idx % 2 == 1:
+                p.setFillColor(gris_claro)
+                p.rect(40, y - 5, ancho - 80, 20, fill=1, stroke=0)
+
+            estado = "Completo" if (a.hora_entrada and a.hora_salida) else ("En turno" if a.hora_entrada else "Sin registro")
+            p.setFillColor(texto_oscuro)
+            p.setFont("Helvetica", 10)
+            p.drawString(55, y + 1, a.fecha.strftime("%d/%m/%Y"))
+            p.drawString(185, y + 1, a.hora_entrada.strftime("%H:%M:%S") if a.hora_entrada else "-")
+            p.drawString(320, y + 1, a.hora_salida.strftime("%H:%M:%S") if a.hora_salida else "-")
+            p.drawString(450, y + 1, estado)
+            y -= 20
+    else:
+        p.setFillColor(colors.grey)
+        p.setFont("Helvetica-Oblique", 10)
+        p.drawString(55, y, "Sin registros de asistencia hasta la fecha.")
+
+    # Pie de página
+    p.setFillColor(colors.grey)
+    p.setFont("Helvetica", 8)
+    p.drawCentredString(ancho / 2, 30, "Documento generado automáticamente por Portal Jumbo Bodega")
+
+    p.showPage()
+    p.save()
     return response

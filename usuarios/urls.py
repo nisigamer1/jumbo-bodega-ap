@@ -13,4 +13,5 @@ urlpatterns = [
     path('recuperar-password/', views.recuperar_password, name='recuperar_password'),
     path('cambiar-password/', views.cambiar_password, name='cambiar_password'),
     path('exportar-usuario/<int:user_id>/', views.exportar_trabajador_excel, name='exportar_trabajador_excel'),
+    path('exportar-trabajador-pdf/<int:user_id>/', views.exportar_trabajador_pdf, name='exportar_trabajador_pdf'),
 ]
