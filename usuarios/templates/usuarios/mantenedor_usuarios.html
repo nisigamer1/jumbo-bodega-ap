@@ -86,6 +86,9 @@
                                 ${{ item.sueldo }}
                             </td>
                             <td class="text-center">
+                                <a href="{% url 'exportar_trabajador_excel' item.user.id %}" class="btn btn-success btn-sm fw-bold me-1" title="Exportar ficha a Excel">
+                                    <i class="fa-solid fa-file-excel me-1"></i> Excel
+                                </a>
                                 <a href="{% url 'editar_usuario' item.user.id %}" class="btn btn-warning btn-sm fw-bold text-dark me-1">
                                     <i class="fa-solid fa-pen-to-square me-1"></i> Editar
                                 </a>
