@@ -82,3 +82,16 @@ class Producto(models.Model):
 
     def __str__(self):
         return f"{self.nombre} - Stock Total: {self.stock_total} un."
+
+class AsignacionTurno(models.Model):
+    empleado = models.ForeignKey(Empleado, on_delete=models.CASCADE, related_name='asignaciones_turno')
+    fecha = models.DateField()
+    turno = models.CharField(max_length=20, choices=Empleado.TURNOS, default='MAÑANA')
+    observacion = models.CharField(max_length=150, blank=True, default='')
+
+    class Meta:
+        ordering = ['fecha', 'empleado__apellidos']
+        unique_together = ('empleado', 'fecha')
+
+    def __str__(self):
+        return f"{self.empleado.nombre_completo} - {self.fecha} ({self.turno})"

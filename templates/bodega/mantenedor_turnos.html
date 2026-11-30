@@ -2,144 +2,352 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Mantenedor de Turnos | Portal Jumbo</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión y Calendario de Turnos - Portal Jumbo</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales/es.global.min.js"></script>
+    <style>
+        :root {
+            --jumbo-green: #00843d;
+            --jumbo-green-dark: #006b31;
+        }
+        body { background-color: #f4f6f9; }
+        .navbar-jumbo { background-color: var(--jumbo-green); }
+        .text-jumbo { color: var(--jumbo-green); }
+        .btn-jumbo {
+            background-color: var(--jumbo-green);
+            border-color: var(--jumbo-green);
+            color: #fff;
+        }
+        .btn-jumbo:hover {
+            background-color: var(--jumbo-green-dark);
+            border-color: var(--jumbo-green-dark);
+            color: #fff;
+        }
+        .fc-event { cursor: pointer; font-weight: 600; padding: 2px 4px; }
+        .fc .fc-button-primary {
+            background-color: var(--jumbo-green);
+            border-color: var(--jumbo-green);
+        }
+        .fc .fc-button-primary:hover {
+            background-color: var(--jumbo-green-dark);
+            border-color: var(--jumbo-green-dark);
+        }
+    </style>
 </head>
-<body class="bg-light">
-    <nav class="navbar navbar-dark bg-dark mb-4">
-        <div class="container-fluid">
-            <a class="navbar-brand" href="{% url 'dashboard' %}"><i class="fa-solid fa-store me-2"></i>Portal Jumbo</a>
-            <a href="{% url 'dashboard' %}" class="btn btn-outline-light btn-sm"><i class="fa-solid fa-arrow-left me-1"></i>Volver al Panel</a>
-        </div>
-    </nav>
+<body>
 
-    <div class="container">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h3 class="fw-bold text-success"><i class="fa-solid fa-calendar-days me-2"></i>Gestión y Asignación de Turnos</h3>
-            {% if es_gestor %}
-            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalNuevoEmpleado">
-                <i class="fa-solid fa-user-plus me-1"></i> Asignar Nuevo Trabajador
+<nav class="navbar navbar-dark navbar-jumbo shadow-sm mb-4">
+    <div class="container-fluid px-4">
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="/">
+            <i class="bi bi-shop fs-4"></i> Portal Jumbo
+        </a>
+        <div class="d-flex gap-2">
+            <a href="/api/swagger/" target="_blank" class="btn btn-outline-light btn-sm">
+                <i class="bi bi-braces"></i> API Swagger
+            </a>
+            <a href="{% url 'dashboard_admin' %}" class="btn btn-outline-light btn-sm">
+                <i class="bi bi-arrow-left"></i> Volver al Panel
+            </a>
+        </div>
+    </div>
+</nav>
+
+<div class="container pb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <h2 class="fw-bold text-jumbo mb-0">
+            <i class="bi bi-calendar-check me-2"></i>Gestión y Asignación de Turnos
+        </h2>
+        {% if es_gestor %}
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-success fw-semibold" data-bs-toggle="modal" data-bs-target="#modalCalendario">
+                <i class="bi bi-calendar-plus me-1"></i> Asignar en Calendario
             </button>
-            {% endif %}
+            <button class="btn btn-jumbo fw-semibold" data-bs-toggle="modal" data-bs-target="#modalNuevoTrabajador">
+                <i class="bi bi-person-plus-fill me-1"></i> Asignar Nuevo Trabajador
+            </button>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Navegación por Pestañas: Calendario vs Tabla -->
+    <ul class="nav nav-pills mb-3" id="turnosTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active fw-semibold" id="tab-calendario" data-bs-toggle="pill" data-bs-target="#panel-calendario" type="button">
+                <i class="bi bi-calendar3 me-1"></i> Calendario de Turnos
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold" id="tab-tabla" data-bs-toggle="pill" data-bs-target="#panel-tabla" type="button">
+                <i class="bi bi-table me-1"></i> Listado de Trabajadores ({{ empleados|length }})
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- PESTAÑA 1: CALENDARIO -->
+        <div class="tab-pane fade show active" id="panel-calendario">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                        <small class="text-muted">
+                            <i class="bi bi-info-circle me-1"></i> Haz clic en cualquier día del calendario para asignar un turno, o haz clic en un turno asignado para ver detalles/eliminar.
+                        </small>
+                        <div class="d-flex gap-2">
+                            <span class="badge" style="background:#f59e0b;">Mañana (07:00 - 15:00)</span>
+                            <span class="badge" style="background:#0284c7;">Tarde (14:30 - 22:00)</span>
+                            <span class="badge" style="background:#1e293b;">Noche (21:30 - 07:00)</span>
+                        </div>
+                    </div>
+                    <div id="calendar"></div>
+                </div>
+            </div>
         </div>
 
-        <div class="card shadow-sm border-0">
-            <div class="card-body table-responsive">
-                <table class="table table-hover align-middle">
-                    <thead class="table-dark">
-                        <tr>
-                            <th>RUT</th>
-                            <th>Trabajador</th>
-                            <th>Cargo</th>
-                            <th>Área / Depto</th>
-                            <th>Turno Asignado</th>
-                            {% if es_gestor %}<th>Acciones</th>{% endif %}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for emp in empleados %}
-                        <tr>
-                            <td>{{ emp.rut }}</td>
-                            <td class="fw-bold">{{ emp.nombre_completo }}</td>
-                            <td>{{ emp.cargo }}</td>
-                            <td><span class="badge bg-secondary">{{ emp.departamento.nombre }}</span></td>
-                            <td>
-                                {% if emp.turno == 'MAÑANA' %}
-                                    <span class="badge bg-warning text-dark">Mañana (07:00 - 15:00)</span>
-                                {% elif emp.turno == 'TARDE' %}
-                                    <span class="badge bg-primary">Tarde (14:30 - 22:00)</span>
-                                {% else %}
-                                    <span class="badge bg-dark">Noche (21:30 - 07:00)</span>
+        <!-- PESTAÑA 2: TABLA DE TRABAJADORES -->
+        <div class="tab-pane fade" id="panel-tabla">
+            <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>RUT</th>
+                                <th>Trabajador</th>
+                                <th>Cargo</th>
+                                <th>Área / Depto</th>
+                                <th>Turno Base</th>
+                                {% if es_gestor %}<th>Acciones</th>{% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for emp in empleados %}
+                            <tr>
+                                <td>{{ emp.rut }}</td>
+                                <td class="fw-bold">{{ emp.nombre_completo }}</td>
+                                <td>{{ emp.cargo }}</td>
+                                <td><span class="badge bg-secondary">{{ emp.departamento.nombre }}</span></td>
+                                <td>
+                                    {% if emp.turno == 'MAÑANA' %}
+                                        <span class="badge bg-warning text-dark">Mañana (07:00 - 15:00)</span>
+                                    {% elif emp.turno == 'TARDE' %}
+                                        <span class="badge bg-primary">Tarde (14:30 - 22:00)</span>
+                                    {% else %}
+                                        <span class="badge bg-dark">Noche (21:30 - 07:00)</span>
+                                    {% endif %}
+                                </td>
+                                {% if es_gestor %}
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <form method="POST" class="d-flex gap-1">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="accion" value="cambiar_turno">
+                                            <input type="hidden" name="empleado_id" value="{{ emp.id }}">
+                                            <select name="turno" class="form-select form-select-sm" style="width: 125px;">
+                                                {% for val, label in turnos_choices %}
+                                                    <option value="{{ val }}" {% if emp.turno == val %}selected{% endif %}>{{ val }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            <button type="submit" class="btn btn-outline-success btn-sm" title="Guardar Turno Base">
+                                                <i class="bi bi-check-lg"></i>
+                                            </button>
+                                        </form>
+                                        <a href="{% url 'eliminar_empleado_turno' emp.id %}" class="btn btn-outline-danger btn-sm" onclick="return confirm('¿Eliminar a {{ emp.nombre_completo }}?')">
+                                            <i class="bi bi-trash"></i>
+                                        </a>
+                                    </div>
+                                </td>
                                 {% endif %}
-                            </td>
-                            {% if es_gestor %}
-                            <td>
-                                <form method="POST" class="d-inline-flex gap-1">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="accion" value="cambiar_turno">
-                                    <input type="hidden" name="empleado_id" value="{{ emp.id }}">
-                                    <select name="turno" class="form-select form-select-sm" style="width: 140px;">
-                                        {% for codigo, etiqueta in turnos_choices %}
-                                            <option value="{{ codigo }}" {% if emp.turno == codigo %}selected{% endif %}>{{ codigo }}</option>
-                                        {% endfor %}
-                                    </select>
-                                    <button type="submit" class="btn btn-sm btn-outline-success" title="Guardar Turno">
-                                        <i class="fa-solid fa-check"></i>
-                                    </button>
-                                </form>
-                                <a href="{% url 'eliminar_empleado_turno' emp.id %}" class="btn btn-sm btn-outline-danger ms-1" onclick="return confirm('¿Eliminar trabajador?')">
-                                    <i class="fa-solid fa-trash"></i>
-                                </a>
-                            </td>
-                            {% endif %}
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="6" class="text-center text-muted py-4">No hay trabajadores con turnos asignados aún.</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-muted">No hay trabajadores registrados.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
+</div>
 
-    {% if es_gestor %}
-    <!-- Modal Crear Trabajador + Turno -->
-    <div class="modal fade" id="modalNuevoEmpleado" tabindex="-1">
-        <div class="modal-dialog">
-            <form method="POST" class="modal-content">
-                {% csrf_token %}
-                <input type="hidden" name="accion" value="crear">
-                <div class="modal-header bg-success text-white">
-                    <h5 class="modal-title">Registrar Trabajador y Turno</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+<!-- MODAL 1: ASIGNAR TURNO EN CALENDARIO -->
+<div class="modal fade" id="modalCalendario" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="POST" class="modal-content">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="asignar_calendario">
+            <div class="modal-header navbar-jumbo text-white">
+                <h5 class="modal-title"><i class="bi bi-calendar-plus me-2"></i>Asignar Turno en Calendario</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Fecha del Turno</label>
+                    <input type="date" name="fecha" id="inputFechaCalendario" class="form-control" required>
                 </div>
-                <div class="modal-body">
-                    <div class="mb-2"><label class="form-label">RUT</label><input type="text" name="rut" class="form-control" placeholder="12.345.678-9" required></div>
-                    <div class="mb-2"><label class="form-label">Nombres</label><input type="text" name="nombres" class="form-control" required></div>
-                    <div class="mb-2"><label class="form-label">Apellidos</label><input type="text" name="apellidos" class="form-control" required></div>
-                    <div class="mb-2"><label class="form-label">Cargo</label><input type="text" name="cargo" class="form-control" placeholder="Bodeguero AP" required></div>
-                    <div class="mb-2">
-                        <label class="form-label">Departamento</label>
-                        <select name="departamento" class="form-select" required>
-                            {% for d in departamentos %}
-                                <option value="{{ d.id }}">{{ d.nombre }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Turno</label>
-                        <select name="turno" class="form-select">
-                            {% for codigo, etiqueta in turnos_choices %}
-                                <option value="{{ codigo }}">{{ etiqueta }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="mb-2"><label class="form-label">Fecha de Ingreso</label><input type="date" name="fecha_ingreso" class="form-control" required></div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Trabajador</label>
+                    <select name="empleado_id" class="form-select" required>
+                        <option value="">-- Selecciona un trabajador --</option>
+                        {% for emp in empleados %}
+                            <option value="{{ emp.id }}">{{ emp.nombre_completo }} ({{ emp.cargo }})</option>
+                        {% endfor %}
+                    </select>
                 </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn btn-success w-100">Guardar Asignación</button>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Turno</label>
+                    <select name="turno" class="form-select" required>
+                        {% for val, label in turnos_choices %}
+                            <option value="{{ val }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
-            </form>
-        </div>
+                <div class="mb-2">
+                    <label class="form-label fw-semibold">Observación (Opcional)</label>
+                    <input type="text" name="observacion" class="form-control" placeholder="Ej: Apoyo recepción camiones">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-jumbo">Guardar en Calendario</button>
+            </div>
+        </form>
     </div>
-    {% endif %}
+</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        {% if messages %}
-            {% for message in messages %}
-                Swal.fire({
-                    icon: '{% if message.tags == "error" %}error{% else %}success{% endif %}',
-                    title: 'Gestión de Turnos',
-                    text: '{{ message|escapejs }}',
-                    confirmButtonColor: '#008539'
-                });
-            {% endfor %}
-        {% endif %}
-    </script>
+<!-- MODAL 2: CREAR NUEVO TRABAJADOR -->
+<div class="modal fade" id="modalNuevoTrabajador" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="POST" class="modal-content">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="crear">
+            <div class="modal-header navbar-jumbo text-white">
+                <h5 class="modal-title"><i class="bi bi-person-plus-fill me-2"></i>Registrar Nuevo Trabajador</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label class="form-label fw-semibold">RUT</label>
+                    <input type="text" name="rut" class="form-control" placeholder="12.345.678-9" required>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-2">
+                        <label class="form-label fw-semibold">Nombres</label>
+                        <input type="text" name="nombres" class="form-control" required>
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <label class="form-label fw-semibold">Apellidos</label>
+                        <input type="text" name="apellidos" class="form-control" required>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label fw-semibold">Cargo</label>
+                    <input type="text" name="cargo" class="form-control" placeholder="Bodeguero, Cajero, Supervisor..." required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label fw-semibold">Departamento</label>
+                    <select name="departamento" class="form-select" required>
+                        {% for d in departamentos %}
+                            <option value="{{ d.id }}">{{ d.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-2">
+                        <label class="form-label fw-semibold">Turno Base</label>
+                        <select name="turno" class="form-select">
+                            {% for val, label in turnos_choices %}
+                                <option value="{{ val }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <label class="form-label fw-semibold">Fecha Ingreso</label>
+                        <input type="date" name="fecha_ingreso" class="form-control" required>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-jumbo">Guardar Trabajador</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Form oculto para eliminar evento del calendario -->
+<form method="POST" id="formEliminarCalendario" style="display:none;">
+    {% csrf_token %}
+    <input type="hidden" name="accion" value="eliminar_calendario">
+    <input type="hidden" name="asignacion_id" id="inputAsignacionEliminar">
+</form>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const calendarEl = document.getElementById('calendar');
+    const eventos = {{ eventos_json|safe }};
+
+    const calendar = new FullCalendar.Calendar(calendarEl, {
+        initialView: 'dayGridMonth',
+        locale: 'es',
+        height: 600,
+        headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,timeGridWeek,listWeek'
+        },
+        events: eventos,
+        dateClick: function(info) {
+            const modalEl = document.getElementById('modalCalendario');
+            if (modalEl) {
+                document.getElementById('inputFechaCalendario').value = info.dateStr;
+                new bootstrap.Modal(modalEl).show();
+            }
+        },
+        eventClick: function(info) {
+            const props = info.event.extendedProps;
+            Swal.fire({
+                title: props.trabajador,
+                html: `
+                    <p class="mb-1"><strong>RUT:</strong> ${props.rut}</p>
+                    <p class="mb-1"><strong>Cargo:</strong> ${props.cargo}</p>
+                    <p class="mb-1"><strong>Turno:</strong> ${props.turno}</p>
+                    <p class="mb-0"><strong>Observación:</strong> ${props.observacion}</p>
+                `,
+                icon: 'info',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#00843d',
+                confirmButtonText: 'Eliminar del calendario',
+                cancelButtonText: 'Cerrar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    document.getElementById('inputAsignacionEliminar').value = info.event.id;
+                    document.getElementById('formEliminarCalendario').submit();
+                }
+            });
+        }
+    });
+    calendar.render();
+});
+</script>
+
+{% if messages %}
+<script>
+    {% for message in messages %}
+    Swal.fire({
+        icon: '{% if message.tags == "error" %}error{% else %}success{% endif %}',
+        title: '{{ message }}',
+        timer: 2500,
+        showConfirmButton: false
+    });
+    {% endfor %}
+</script>
+{% endif %}
 </body>
 </html>
