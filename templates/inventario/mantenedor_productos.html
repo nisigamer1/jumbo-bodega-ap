@@ -2,44 +2,69 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Mantenedor de Productos | Jumbo</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mantenedor de Productos | Portal Jumbo</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --jumbo-green: #00843d;
+            --jumbo-green-dark: #006b31;
+        }
+        body { background-color: #f4f6f9; }
+        .navbar-jumbo { background-color: var(--jumbo-green); }
+        .text-jumbo { color: var(--jumbo-green); }
+        .btn-jumbo {
+            background-color: var(--jumbo-green);
+            border-color: var(--jumbo-green);
+            color: #fff;
+        }
+        .btn-jumbo:hover {
+            background-color: var(--jumbo-green-dark);
+            border-color: var(--jumbo-green-dark);
+            color: #fff;
+        }
+    </style>
 </head>
-<body class="bg-light">
-    <!-- Navbar -->
-    <nav class="navbar navbar-dark bg-dark mb-4">
-        <div class="container-fluid">
-            <span class="navbar-brand mb-0 h1"><i class="fa-solid fa-boxes-packing me-2"></i>Mantenedor de Productos</span>
-            <a href="{% url 'dashboard' %}" class="btn btn-outline-light btn-sm"><i class="fa-solid fa-arrow-left me-2"></i>Volver al Panel</a>
+<body>
+    <!-- Navbar Verde Jumbo -->
+    <nav class="navbar navbar-dark navbar-jumbo shadow-sm mb-4">
+        <div class="container-fluid px-4">
+            <span class="navbar-brand mb-0 h1 fw-bold">
+                <i class="fa-solid fa-boxes-packing me-2"></i>Mantenedor de Productos | Jumbo
+            </span>
+            <div class="d-flex gap-2">
+                <a href="/turnos/" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-calendar-days me-1"></i> Turnos
+                </a>
+                <a href="/api/swagger/" target="_blank" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-code me-1"></i> API Swagger
+                </a>
+                <a href="{% url 'dashboard' %}" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Volver al Panel
+                </a>
+            </div>
         </div>
     </nav>
 
-    <div class="container">
-        <!-- Alertas de mensajes (Éxito / Error) -->
-        {% if messages %}
-            {% for message in messages %}
-                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
-                    {{ message }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-            {% endfor %}
-        {% endif %}
-
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h3 class="fw-bold text-success mb-0">Inventario de Productos</h3>
+    <div class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+            <h3 class="fw-bold text-jumbo mb-0">
+                <i class="fa-solid fa-warehouse me-2"></i>Inventario de Productos
+            </h3>
             <div class="d-flex gap-2">
-                <button class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#modalNuevaCategoria">
+                <button class="btn btn-outline-success fw-semibold" data-bs-toggle="modal" data-bs-target="#modalNuevaCategoria">
                     <i class="fa-solid fa-tags me-2"></i>Nueva Categoría
                 </button>
-                <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalAgregar">
+                <button class="btn btn-jumbo fw-semibold" data-bs-toggle="modal" data-bs-target="#modalAgregar">
                     <i class="fa-solid fa-plus me-2"></i>Nuevo Producto
                 </button>
             </div>
         </div>
 
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-0">
+        <!-- Tabla de Productos -->
+        <div class="card shadow-sm border-0 rounded-3 overflow-hidden">
+            <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-dark">
                         <tr>
@@ -57,18 +82,16 @@
                         <tr>
                             <td><code>{{ p.codigo_barras }}</code></td>
                             <td class="fw-bold">{{ p.nombre }}</td>
-                            <td>{{ p.categoria.nombre }}</td>
-                            <td>${{ p.precio }}</td>
+                            <td><span class="badge bg-success">{{ p.categoria.nombre }}</span></td>
+                            <td class="fw-bold text-success">${{ p.precio }}</td>
                             <td><span class="badge bg-info text-dark">{{ p.stock_sala }} un.</span></td>
                             <td><span class="badge bg-secondary">{{ p.stock_bodega }} un.</span></td>
                             <td class="text-center">
-                                <!-- Botón Editar -->
-                                <a href="{% url 'editar_producto' p.id %}" class="btn btn-warning btn-sm" title="Editar">
-                                    <i class="fa-solid fa-pen-to-square"></i>
+                                <a href="{% url 'editar_producto' p.id %}" class="btn btn-warning btn-sm fw-bold text-dark me-1">
+                                    <i class="fa-solid fa-pen-to-square me-1"></i> Editar
                                 </a>
-                                <!-- Botón Eliminar -->
-                                <a href="{% url 'eliminar_producto' p.id %}" class="btn btn-danger btn-sm" onclick="return confirm('¿Seguro que deseas eliminar este producto?')" title="Eliminar">
-                                    <i class="fa-solid fa-trash"></i>
+                                <a href="{% url 'eliminar_producto' p.id %}" class="btn btn-danger btn-sm fw-bold" onclick="return confirm('¿Seguro que deseas eliminar el producto {{ p.nombre }}?')">
+                                    <i class="fa-solid fa-trash me-1"></i> Eliminar
                                 </a>
                             </td>
                         </tr>
@@ -89,51 +112,49 @@
             <div class="modal-content">
                 <form method="POST" action="{% url 'mantenedor_productos' %}">
                     {% csrf_token %}
-                    <div class="modal-header bg-success text-white">
+                    <div class="modal-header navbar-jumbo text-white">
                         <h5 class="modal-title"><i class="fa-solid fa-box me-2"></i>Agregar Producto</h5>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
-                    
                     <div class="modal-body">
                         <div class="mb-3">
-                            <label class="form-label">Código EAN / SKU</label>
+                            <label class="form-label fw-semibold">Código EAN / SKU</label>
                             {{ form.codigo_barras }}
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Nombre del Producto</label>
+                            <label class="form-label fw-semibold">Nombre del Producto</label>
                             {{ form.nombre }}
                         </div>
                         <div class="mb-3">
-                            <label class="form-label text-success fw-bold">Categoría</label>
+                            <label class="form-label text-jumbo fw-bold">Categoría</label>
                             {{ form.categoria }}
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Precio ($)</label>
+                            <label class="form-label fw-semibold">Precio ($)</label>
                             {{ form.precio }}
                         </div>
                         <div class="row">
                             <div class="col-6 mb-3">
-                                <label class="form-label">Stock Sala</label>
+                                <label class="form-label fw-semibold">Stock Sala</label>
                                 {{ form.stock_sala }}
                             </div>
                             <div class="col-6 mb-3">
-                                <label class="form-label">Stock Bodega</label>
+                                <label class="form-label fw-semibold">Stock Bodega</label>
                                 {{ form.stock_bodega }}
                             </div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Fecha Vencimiento (Opcional)</label>
+                            <label class="form-label fw-semibold">Fecha Vencimiento (Opcional)</label>
                             {{ form.fecha_vencimiento }}
                         </div>
-                        <div class="form-check mb-3">
+                        <div class="form-check mb-2">
                             {{ form.en_oferta }}
                             <label class="form-check-label text-muted">¿En Oferta?</label>
                         </div>
                     </div>
-                    
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-success">Guardar Producto</button>
+                        <button type="submit" class="btn btn-jumbo">Guardar Producto</button>
                     </div>
                 </form>
             </div>
@@ -146,29 +167,46 @@
             <div class="modal-content">
                 <form method="POST" action="{% url 'mantenedor_productos' %}">
                     {% csrf_token %}
-                    <div class="modal-header bg-dark text-white">
+                    <div class="modal-header navbar-jumbo text-white">
                         <h5 class="modal-title"><i class="fa-solid fa-tags me-2"></i>Crear Nueva Categoría</h5>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body">
                         <div class="mb-3">
-                            <label class="form-label">Nombre de la Categoría</label>
+                            <label class="form-label fw-semibold">Nombre de la Categoría</label>
                             {{ form_categoria.nombre }}
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Número de Pasillo</label>
+                            <label class="form-label fw-semibold">Número de Pasillo</label>
                             {{ form_categoria.pasillo }}
                         </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" name="crear_categoria" class="btn btn-success">Guardar Categoría</button>
+                        <button type="submit" name="crear_categoria" class="btn btn-jumbo">Guardar Categoría</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    {% if messages %}
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                {% for message in messages %}
+                    Swal.fire({
+                        icon: '{% if message.tags == "success" %}success{% elif message.tags == "error" %}error{% else %}info{% endif %}',
+                        title: '{% if message.tags == "success" %}¡Éxito!{% elif message.tags == "error" %}Error{% else %}Atención{% endif %}',
+                        text: '{{ message }}',
+                        confirmButtonColor: '#00843d',
+                        timer: 3000,
+                        timerProgressBar: true
+                    });
+                {% endfor %}
+            });
+        </script>
+    {% endif %}
 </body>
 </html>
