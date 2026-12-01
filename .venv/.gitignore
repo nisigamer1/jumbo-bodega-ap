@@ -13,6 +13,6 @@ db.sqlite3
 __pycache__/
 *.pyc
 
-
-
+EMAIL_HOST_USER=azns09.com@gmail.com
 EMAIL_HOST_PASSWORD = 'acocqzinsvixocna'
+

@@ -33,14 +33,16 @@
                 <!-- RELOJ -->
                 <span id="reloj" class="reloj-digital me-4 fw-bold">00:00:00</span>
                 
-<span class="text-white me-3">Usuario: {{ request.user.username|title }}</span>
-<a href="{% url 'cambiar_password' %}" class="btn btn-outline-warning btn-sm me-2">
-    <i class="fa-solid fa-key"></i> Cambiar Clave
-</a>
-<a href="{% url 'salir' %}" class="btn btn-danger btn-sm m-0">
-    <i class="fa-solid fa-right-from-bracket"></i> Cerrar Sesión
-</a>
-</a>
+                <span class="text-white me-3">Usuario: {{ request.user.username|title }}</span>
+                <a href="/api/consola/" class="btn btn-outline-info btn-sm me-2">
+                    <i class="fa-solid fa-terminal"></i> Consola API
+                </a>
+                <a href="{% url 'cambiar_password' %}" class="btn btn-outline-warning btn-sm me-2">
+                    <i class="fa-solid fa-key"></i> Cambiar Clave
+                </a>
+                <a href="{% url 'salir' %}" class="btn btn-danger btn-sm m-0">
+                    <i class="fa-solid fa-right-from-bracket"></i> Cerrar Sesión
+                </a>
             </div>
         </div>
     </nav>
@@ -115,7 +117,7 @@
                                 <h5>Mis Turnos</h5>
                                 <p class="text-muted small px-3">Revisa tu horario de trabajo asignado.</p>
                                 <div class="mt-auto">
-                                <a href="{% url 'mantenedor_turnos' %}" class="btn btn-outline-info">Ver Horario</a>
+                                    <a href="{% url 'mantenedor_turnos' %}" class="btn btn-outline-info">Ver Horario</a>
                                 </div>
                             </div>
                         </div>
@@ -138,14 +140,14 @@
                                 <h5>Asignar Turnos</h5>
                                 <p class="text-muted small px-3">Gestiona los horarios del personal.</p>
                                 <div class="mt-auto">
-                                <a href="{% url 'mantenedor_turnos' %}" class="btn btn-outline-warning text-dark">Gestión de Turnos</a>
+                                    <a href="{% url 'mantenedor_turnos' %}" class="btn btn-outline-warning text-dark">Gestión de Turnos</a>
                                 </div>
                             </div>
                         </div>
 
                     {% elif request.user.groups.all.0.name == 'Admin' %}
                         <!-- VISTA ADMIN -->
-                        <div class="col-md-4 mb-3">
+                        <div class="col-md-6 col-lg-3 mb-3">
                             <div class="card shadow-sm border-0 h-100 text-center py-4">
                                 <i class="fa-solid fa-box-open fa-3x text-danger mb-3"></i>
                                 <h5>Mantenedor Productos</h5>
@@ -155,24 +157,33 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-4 mb-3">
+                        <div class="col-md-6 col-lg-3 mb-3">
                             <div class="card shadow-sm border-0 h-100 text-center py-4">
                                 <i class="fa-solid fa-users-gear fa-3x text-primary mb-3"></i>
                                 <h5>Mantenedor Usuarios</h5>
                                 <p class="text-muted small px-3">Crea usuarios y asigna perfiles.</p>
                                 <div class="mt-auto">
-                                    <!-- Botón que lleva al admin nativo temporalmente -->
                                     <a href="{% url 'mantenedor_usuarios' %}" class="btn btn-outline-primary">Gestionar Usuarios</a>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-4 mb-3">
+                        <div class="col-md-6 col-lg-3 mb-3">
                             <div class="card shadow-sm border-0 h-100 text-center py-4">
                                 <i class="fa-solid fa-calendar-days fa-3x text-success mb-3"></i>
                                 <h5>Mantenedor Turnos</h5>
                                 <p class="text-muted small px-3">Asignación global de horarios.</p>
                                 <div class="mt-auto">
-                                <a href="{% url 'mantenedor_turnos' %}" class="btn btn-outline-success">Administrar Turnos</a>
+                                    <a href="{% url 'mantenedor_turnos' %}" class="btn btn-outline-success">Administrar Turnos</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-lg-3 mb-3">
+                            <div class="card shadow-sm border-0 h-100 text-center py-4">
+                                <i class="fa-solid fa-terminal fa-3x text-dark mb-3"></i>
+                                <h5>Consola API REST</h5>
+                                <p class="text-muted small px-3">Prueba JWT, GET, POST, PUT y DELETE.</p>
+                                <div class="mt-auto">
+                                    <a href="/api/consola/" class="btn btn-outline-dark">Abrir Consola</a>
                                 </div>
                             </div>
                         </div>
@@ -183,58 +194,4 @@
         </div>
     </div>
 
-    <!-- Scripts -->
-    <script>
-    // SCRIPT DEL RELOJ EN TIEMPO REAL
-    function actualizarReloj() {
-        const ahora = new Date();
-        const opciones = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
-        const horaFormateada = ahora.toLocaleTimeString('es-CL', opciones);
-        document.getElementById('reloj').innerText = horaFormateada;
-    }
-    // Actualizar cada segundo (1000 ms)
-    setInterval(actualizarReloj, 1000);
-    actualizarReloj(); // Llamada inicial para que no parpadee al cargar
-
-    // SCRIPT DE ASISTENCIA
-    function marcarAsistencia(tipo) {
-        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-        
-        Swal.fire({
-            title: 'Procesando...',
-            text: 'Registrando tu ' + tipo,
-            allowOutsideClick: false,
-            didOpen: () => {
-                Swal.showLoading();
-            }
-        });
-
-        fetch("{% url 'marcar_asistencia' %}", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/x-www-form-urlencoded",
-                "X-CSRFToken": csrfToken
-            },
-            body: new URLSearchParams({'tipo': tipo})
-        })
-        .then(response => response.json())
-        .then(data => {
-            Swal.fire({
-                icon: data.status,
-                title: data.title,
-                text: data.msg,
-                confirmButtonColor: '#008539'
-            });
-        })
-        .catch(error => {
-            Swal.fire({
-                icon: 'error',
-                title: 'Error',
-                text: 'No se pudo comunicar con el servidor.',
-                confirmButtonColor: '#008539'
-            });
-        });
-    }
-    </script>
-</body>
-</html>
+    <!-- Scripts
