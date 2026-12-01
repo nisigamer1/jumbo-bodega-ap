@@ -155,7 +155,6 @@ DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
-        'rest_framework.authentication.SessionAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
@@ -171,7 +170,14 @@ SIMPLE_JWT = {
 
 SPECTACULAR_SETTINGS = {
     'TITLE': 'API Jumbo Bodega AP',
-    'DESCRIPTION': 'API RESTful con JWT, control por roles y filtrado de datos sensibles.',
+    'DESCRIPTION': (
+        'API RESTful con autenticación **JWT (SimpleJWT)**, control de acceso por roles y filtrado de datos sensibles.\n\n'
+        '### 🔐 Guía rápida para usar el Token:\n'
+        '1. Abre **POST /api/token/**, haz clic en *Try it out* e ingresa tu `username` y `password`.\n'
+        '2. Copia el valor de **`access`** (sin las comillas).\n'
+        '3. Haz clic en el botón verde **Authorize** (arriba a la derecha), pega el token en `BearerAuth` y pulsa **Authorize**.\n'
+        '4. Para renovar tu sesión sin contraseña, usa **POST /api/token/refresh/** con tu token `refresh`.'
+    ),
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
     'SECURITY': [{'BearerAuth': []}],
@@ -181,7 +187,13 @@ SPECTACULAR_SETTINGS = {
                 'type': 'http',
                 'scheme': 'bearer',
                 'bearerFormat': 'JWT',
+                'description': 'Pega aquí SOLO tu access token (Swagger agrega "Bearer " automáticamente).',
             }
         }
+    },
+    'SWAGGER_UI_SETTINGS': {
+        'persistAuthorization': True,      # Mantiene tu token aunque recargues la página
+        'displayRequestDuration': True,    # Muestra el tiempo de respuesta en ms
+        'filter': True,                    # Agrega una barra de búsqueda de endpoints
     },
 }
