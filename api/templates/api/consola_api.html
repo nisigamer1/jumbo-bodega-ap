@@ -1,0 +1,314 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consola API RESTful | Portal Jumbo</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --jumbo-green: #00843d; --jumbo-dark: #006b31; }
+        body { background-color: #f4f6f9; }
+        .navbar-jumbo { background-color: var(--jumbo-green); }
+        .btn-jumbo { background-color: var(--jumbo-green); border-color: var(--jumbo-green); color: #fff; }
+        .btn-jumbo:hover { background-color: var(--jumbo-dark); color: #fff; }
+        .json-box {
+            background: #1e1e1e; color: #d4d4d4; font-family: monospace;
+            font-size: 0.85rem; max-height: 280px; overflow-y: auto; border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-dark navbar-jumbo shadow-sm mb-4">
+        <div class="container-fluid px-4">
+            <span class="navbar-brand fw-bold d-flex align-items-center">
+                <i class="fa-solid fa-terminal me-2"></i> Consola API RESTful | Jumbo
+            </span>
+            <div class="d-flex gap-2">
+                <a href="/api/swagger/" target="_blank" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-book me-1"></i> Swagger Oficial
+                </a>
+                <a href="{% url 'dashboard' %}" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Volver al Panel
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container pb-5">
+        <!-- 1. PANEL DE TOKEN JWT -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <span class="fw-bold"><i class="fa-solid fa-key me-2"></i>1. Autenticación JWT</span>
+                <span id="badgeEstado" class="badge bg-danger">Sin Token (401)</span>
+            </div>
+            <div class="card-body">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold mb-1">Usuario</label>
+                        <input type="text" id="jwtUser" class="form-control form-control-sm" placeholder="Ej: admin">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold mb-1">Contraseña</label>
+                        <input type="password" id="jwtPass" class="form-control form-control-sm" placeholder="••••••••">
+                    </div>
+                    <div class="col-md-6 d-flex flex-wrap gap-2">
+                        <button onclick="obtenerToken()" class="btn btn-jumbo btn-sm fw-bold">
+                            <i class="fa-solid fa-right-to-bracket me-1"></i> Obtener Token
+                        </button>
+                        <button onclick="renovarToken()" class="btn btn-primary btn-sm fw-bold">
+                            <i class="fa-solid fa-arrows-rotate me-1"></i> Renovar (Refresh)
+                        </button>
+                        <button onclick="limpiarToken()" class="btn btn-outline-danger btn-sm fw-bold">
+                            <i class="fa-solid fa-lock me-1"></i> Quitar Token (Probar 401)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. SELECTOR DE TABLA Y ACCIONES -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+                <div class="btn-group" role="group">
+                    <button class="btn btn-outline-success fw-bold active" id="tab-empleados" onclick="seleccionarRecurso('empleados')">
+                        <i class="fa-solid fa-users me-1"></i> Empleados
+                    </button>
+                    <button class="btn btn-outline-success fw-bold" id="tab-productos" onclick="seleccionarRecurso('productos')">
+                        <i class="fa-solid fa-boxes-stacked me-1"></i> Productos
+                    </button>
+                    <button class="btn btn-outline-success fw-bold" id="tab-asistencias" onclick="seleccionarRecurso('asistencias')">
+                        <i class="fa-solid fa-calendar-check me-1"></i> Asistencias
+                    </button>
+                </div>
+                <div class="d-flex gap-2">
+                    <button onclick="cargarTabla()" class="btn btn-success btn-sm fw-bold">
+                        <i class="fa-solid fa-magnifying-glass me-1"></i> Consultar (GET)
+                    </button>
+                    <button onclick="abrirModalCrear()" class="btn btn-primary btn-sm fw-bold">
+                        <i class="fa-solid fa-plus me-1"></i> Nuevo Registro (POST)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tabla dinámica -->
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="tablaDatos">
+                    <thead class="table-dark" id="tablaHead">
+                        <tr><th class="text-center">Haz clic en "Consultar (GET)"</th></tr>
+                    </thead>
+                    <tbody id="tablaBody">
+                        <tr><td class="text-center text-muted py-4">Obtén un token arriba y pulsa Consultar (GET) para ver los datos.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 3. VISOR DE RESPUESTA JSON Y CÓDIGO HTTP -->
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
+                <span class="fw-bold"><i class="fa-solid fa-code me-2"></i>Respuesta de la API (JSON)</span>
+                <span id="httpStatus" class="badge bg-dark">Esperando petición...</span>
+            </div>
+            <div class="card-body p-2">
+                <pre id="jsonOutput" class="json-box p-3 mb-0">{ "mensaje": "Aquí aparecerá la respuesta JSON de cada operación." }</pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PARA POST (CREAR) Y PUT (EDITAR) -->
+    <div class="modal fade" id="modalJson" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header navbar-jumbo text-white">
+                    <h5 class="modal-title" id="modalTitulo">Operación API</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-2">Edita los campos en formato JSON y envía la petición:</p>
+                    <textarea id="modalTextarea" class="form-control font-monospace" rows="8"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-jumbo fw-bold" onclick="enviarModal()">Enviar Petición</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let recursoActual = 'empleados';
+        let accessToken = localStorage.getItem('jumbo_access') || '';
+        let refreshToken = localStorage.getItem('jumbo_refresh') || '';
+        let modoModal = 'POST';
+        let idEdicion = null;
+        const modalBS = new bootstrap.Modal(document.getElementById('modalJson'));
+
+        actualizarBadge();
+
+        function actualizarBadge() {
+            const badge = document.getElementById('badgeEstado');
+            if (accessToken) {
+                badge.className = 'badge bg-success';
+                badge.innerText = 'Token JWT Activo (Autorizado)';
+            } else {
+                badge.className = 'badge bg-danger';
+                badge.innerText = 'Sin Token (401)';
+            }
+        }
+
+        function mostrarRespuesta(status, data) {
+            const badge = document.getElementById('httpStatus');
+            badge.innerText = `HTTP ${status}`;
+            badge.className = status >= 200 && status < 300 ? 'badge bg-success' : 'badge bg-danger';
+            document.getElementById('jsonOutput').innerText = JSON.stringify(data, null, 2);
+        }
+
+        async function obtenerToken() {
+            const username = document.getElementById('jwtUser').value;
+            const password = document.getElementById('jwtPass').value;
+            const res = await fetch('/api/token/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+            mostrarRespuesta(res.status, data);
+            if (res.ok) {
+                accessToken = data.access;
+                refreshToken = data.refresh;
+                localStorage.setItem('jumbo_access', accessToken);
+                localStorage.setItem('jumbo_refresh', refreshToken);
+                actualizarBadge();
+                cargarTabla();
+            }
+        }
+
+        async function renovarToken() {
+            if (!refreshToken) return alert('Primero debes obtener un token.');
+            const res = await fetch('/api/token/refresh/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ refresh: refreshToken })
+            });
+            const data = await res.json();
+            mostrarRespuesta(res.status, data);
+            if (res.ok) {
+                accessToken = data.access;
+                localStorage.setItem('jumbo_access', accessToken);
+                actualizarBadge();
+            }
+        }
+
+        function limpiarToken() {
+            accessToken = '';
+            refreshToken = '';
+            localStorage.removeItem('jumbo_access');
+            localStorage.removeItem('jumbo_refresh');
+            actualizarBadge();
+            mostrarRespuesta('---', { info: 'Token eliminado. Ahora prueba "Consultar (GET)" para ver el 401 Unauthorized.' });
+        }
+
+        function seleccionarRecurso(recurso) {
+            recursoActual = recurso;
+            ['empleados', 'productos', 'asistencias'].forEach(r => {
+                document.getElementById('tab-' + r).classList.toggle('active', r === recurso);
+            });
+            cargarTabla();
+        }
+
+        function headersAuth() {
+            const h = { 'Content-Type': 'application/json' };
+            if (accessToken) h['Authorization'] = `Bearer ${accessToken}`;
+            return h;
+        }
+
+        async function cargarTabla() {
+            const res = await fetch(`/api/${recursoActual}/`, { headers: headersAuth() });
+            const data = await res.json();
+            mostrarRespuesta(res.status, data);
+
+            const head = document.getElementById('tablaHead');
+            const body = document.getElementById('tablaBody');
+
+            if (!res.ok) {
+                head.innerHTML = '<tr><th class="text-center">Acceso Denegado</th></tr>';
+                body.innerHTML = `<tr><td class="text-center text-danger fw-bold py-4">Error ${res.status}: ${data.detail || 'No autorizado'}</td></tr>`;
+                return;
+            }
+
+            const lista = Array.isArray(data) ? data : (data.results || []);
+            if (lista.length === 0) {
+                head.innerHTML = '<tr><th class="text-center">Sin datos</th></tr>';
+                body.innerHTML = '<tr><td class="text-center text-muted py-4">No hay registros en esta tabla.</td></tr>';
+                return;
+            }
+
+            const columnas = Object.keys(lista[0]);
+            head.innerHTML = '<tr>' + columnas.map(c => `<th>${c}</th>`).join('') + '<th class="text-center">Acciones</th></tr>';
+            body.innerHTML = lista.map(fila => {
+                const filaStr = encodeURIComponent(JSON.stringify(fila));
+                const id = fila.id || fila.pk;
+                return `<tr>
+                    ${columnas.map(c => `<td>${fila[c] ?? '-'}</td>`).join('')}
+                    <td class="text-center text-nowrap">
+                        <button class="btn btn-warning btn-sm fw-bold me-1" onclick="abrirModalEditar(${id}, '${filaStr}')">
+                            <i class="fa-solid fa-pen"></i> PUT
+                        </button>
+                        <button class="btn btn-danger btn-sm fw-bold" onclick="eliminarRegistro(${id})">
+                            <i class="fa-solid fa-trash"></i> DELETE
+                        </button>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        function abrirModalCrear() {
+            modoModal = 'POST';
+            idEdicion = null;
+            document.getElementById('modalTitulo').innerText = `Crear en /api/${recursoActual}/ (POST)`;
+            document.getElementById('modalTextarea').value = '{\n  \n}';
+            modalBS.show();
+        }
+
+        function abrirModalEditar(id, filaEncoded) {
+            modoModal = 'PUT';
+            idEdicion = id;
+            const obj = JSON.parse(decodeURIComponent(filaEncoded));
+            delete obj.id;
+            document.getElementById('modalTitulo').innerText = `Editar ID ${id} en /api/${recursoActual}/ (PUT)`;
+            document.getElementById('modalTextarea').value = JSON.stringify(obj, null, 2);
+            modalBS.show();
+        }
+
+        async function enviarModal() {
+            const url = modoModal === 'POST' ? `/api/${recursoActual}/` : `/api/${recursoActual}/${idEdicion}/`;
+            const res = await fetch(url, {
+                method: modoModal,
+                headers: headersAuth(),
+                body: document.getElementById('modalTextarea').value
+            });
+            const data = await res.json().catch(() => ({}));
+            mostrarRespuesta(res.status, data);
+            if (res.ok) {
+                modalBS.hide();
+                cargarTabla();
+            }
+        }
+
+        async function eliminarRegistro(id) {
+            if (!confirm(`¿Eliminar el registro ID ${id} de ${recursoActual}?`)) return;
+            const res = await fetch(`/api/${recursoActual}/${id}/`, {
+                method: 'DELETE',
+                headers: headersAuth()
+            });
+            const data = res.status === 204 ? { mensaje: `Registro ${id} eliminado correctamente.` } : await res.json().catch(() => ({}));
+            mostrarRespuesta(res.status, data);
+            if (res.ok) cargarTabla();
+        }
+    </script>
+</body>
+</html>

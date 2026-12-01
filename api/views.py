@@ -65,3 +65,10 @@ class AsistenciaViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(usuario=self.request.user)
+
+from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
+
+@login_required
+def consola_api(request):
+    return render(request, 'api/consola_api.html')
