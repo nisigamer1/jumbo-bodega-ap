@@ -62,7 +62,6 @@
                     <div class="card-body bg-white text-center py-3">
                         <h3 class="fw-bold" style="color: #008539;">¡Bienvenido, {{ request.user.username|title }}!</h3>
                         
-                        <!-- Mensaje específico según el rol -->
                         {% if request.user.groups.all.0.name == 'Admin' %}
                             <p class="text-muted mb-0">Tienes acceso total al sistema. Puedes gestionar productos, asignar turnos y administrar usuarios.</p>
                         {% elif request.user.groups.all.0.name == 'Supervisor' %}
@@ -82,10 +81,10 @@
                     </div>
                     <div class="card-body bg-white text-center py-3">
                         <div class="d-flex justify-content-center gap-3">
-                            <button class="btn btn-success btn-lg px-4 shadow-sm" onclick="marcarAsistencia('entrada')">
+                            <button type="button" class="btn btn-success btn-lg px-4 shadow-sm" onclick="marcarAsistencia('entrada')">
                                 <i class="fa-solid fa-door-open me-2"></i> Marcar Entrada
                             </button>
-                            <button class="btn btn-danger btn-lg px-4 shadow-sm" onclick="marcarAsistencia('salida')">
+                            <button type="button" class="btn btn-danger btn-lg px-4 shadow-sm" onclick="marcarAsistencia('salida')">
                                 <i class="fa-solid fa-door-closed me-2"></i> Marcar Salida
                             </button>
                         </div>
@@ -194,4 +193,56 @@
         </div>
     </div>
 
-    <!-- Scripts
+    <!-- Scripts -->
+    <script>
+        // Reloj en tiempo real
+        function actualizarReloj() {
+            const ahora = new Date();
+            const horas = String(ahora.getHours()).padStart(2, '0');
+            const minutos = String(ahora.getMinutes()).padStart(2, '0');
+            const segundos = String(ahora.getSeconds()).padStart(2, '0');
+            const reloj = document.getElementById('reloj');
+            if (reloj) {
+                reloj.textContent = `${horas}:${minutos}:${segundos}`;
+            }
+        }
+        actualizarReloj();
+        setInterval(actualizarReloj, 1000);
+
+        // Marcación de Entrada / Salida (compatible con request.POST.get('tipo'))
+        async function marcarAsistencia(tipo) {
+            const csrfInput = document.querySelector('#csrf-form input[name="csrfmiddlewaretoken"]');
+            const csrfToken = csrfInput ? csrfInput.value : '';
+
+            const formData = new FormData();
+            formData.append('tipo', tipo);
+            formData.append('csrfmiddlewaretoken', csrfToken);
+
+            try {
+                const res = await fetch("{% url 'marcar_asistencia' %}", {
+                    method: "POST",
+                    headers: {
+                        "X-CSRFToken": csrfToken
+                    },
+                    body: formData
+                });
+
+                const data = await res.json();
+
+                Swal.fire({
+                    icon: data.status || 'info',
+                    title: data.title || 'Asistencia',
+                    text: data.msg || 'Operación procesada.',
+                    confirmButtonColor: '#008539'
+                });
+            } catch (error) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error de conexión',
+                    text: 'No se pudo registrar la asistencia. Intenta nuevamente.'
+                });
+            }
+        }
+    </script>
+</body>
+</html>

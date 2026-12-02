@@ -1,3 +1,5 @@
+from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
 from rest_framework import viewsets, generics
 from rest_framework.permissions import IsAuthenticated
 from bodegaApp.models import Empleado, Producto
@@ -10,7 +12,7 @@ from .serializers import (
     AsistenciaSerializer,
 )
 
-# --- VISTAS ESTILO GUÍA DEL PROFE (Lista y Detalle en navegador DRF) ---
+
 class EmpleadoListaAPI(generics.ListCreateAPIView):
     queryset = Empleado.objects.all()
     permission_classes = [EsAdminOSoloLectura]
@@ -64,10 +66,17 @@ class AsistenciaViewSet(viewsets.ModelViewSet):
         return Asistencia.objects.filter(usuario=self.request.user).order_by('-fecha')
 
     def perform_create(self, serializer):
-        serializer.save(usuario=self.request.user)
+        if es_admin(self.request.user) and serializer.validated_data.get('usuario'):
+            serializer.save()
+        else:
+            serializer.save(usuario=self.request.user)
 
-from django.shortcuts import render
-from django.contrib.auth.decorators import login_required
+    def perform_update(self, serializer):
+        if es_admin(self.request.user):
+            serializer.save()
+        else:
+            serializer.save(usuario=self.request.user)
+
 
 @login_required
 def consola_api(request):

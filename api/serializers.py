@@ -42,4 +42,6 @@ class AsistenciaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Asistencia
         fields = ['id', 'usuario', 'usuario_nombre', 'fecha', 'hora_entrada', 'hora_salida']
-        read_only_fields = ['usuario']
+        extra_kwargs = {
+            'usuario': {'required': False}
+        }

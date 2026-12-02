@@ -128,7 +128,8 @@
                 </div>
                 <div class="modal-body">
                     <p class="small text-muted mb-2">Edita los campos en formato JSON y envía la petición:</p>
-                    <textarea id="modalTextarea" class="form-control font-monospace" rows="8"></textarea>
+                    <textarea id="modalTextarea" class="form-control font-monospace" rows="9"></textarea>
+                    <div id="modalError" class="alert alert-danger d-none mt-3 mb-0 small font-monospace" style="white-space: pre-wrap;"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
@@ -141,6 +142,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         let recursoActual = 'empleados';
+        let ultimaLista = [];
         let accessToken = localStorage.getItem('jumbo_access') || '';
         let refreshToken = localStorage.getItem('jumbo_refresh') || '';
         let modoModal = 'POST';
@@ -165,6 +167,18 @@
             badge.innerText = `HTTP ${status}`;
             badge.className = status >= 200 && status < 300 ? 'badge bg-success' : 'badge bg-danger';
             document.getElementById('jsonOutput').innerText = JSON.stringify(data, null, 2);
+        }
+
+        function limpiarErrorModal() {
+            const errBox = document.getElementById('modalError');
+            errBox.classList.add('d-none');
+            errBox.innerText = '';
+        }
+
+        function mostrarErrorModal(texto) {
+            const errBox = document.getElementById('modalError');
+            errBox.innerText = texto;
+            errBox.classList.remove('d-none');
         }
 
         async function obtenerToken() {
@@ -235,12 +249,15 @@
             const body = document.getElementById('tablaBody');
 
             if (!res.ok) {
+                ultimaLista = [];
                 head.innerHTML = '<tr><th class="text-center">Acceso Denegado</th></tr>';
                 body.innerHTML = `<tr><td class="text-center text-danger fw-bold py-4">Error ${res.status}: ${data.detail || 'No autorizado'}</td></tr>`;
                 return;
             }
 
             const lista = Array.isArray(data) ? data : (data.results || []);
+            ultimaLista = lista;
+
             if (lista.length === 0) {
                 head.innerHTML = '<tr><th class="text-center">Sin datos</th></tr>';
                 body.innerHTML = '<tr><td class="text-center text-muted py-4">No hay registros en esta tabla.</td></tr>';
@@ -266,36 +283,74 @@
             }).join('');
         }
 
+        function generarPlantillaPost() {
+            if (recursoActual === 'asistencias') {
+                const hoy = new Date().toISOString().split('T')[0];
+                return {
+                    usuario: 1,
+                    fecha: hoy,
+                    hora_entrada: "08:00:00",
+                    hora_salida: "18:00:00"
+                };
+            }
+            if (ultimaLista.length > 0) {
+                const plantilla = {};
+                Object.keys(ultimaLista[0]).forEach(k => {
+                    if (k !== 'id' && k !== 'pk' && k !== 'usuario_nombre') {
+                        plantilla[k] = typeof ultimaLista[0][k] === 'number' ? 0 : "";
+                    }
+                });
+                return plantilla;
+            }
+            return {};
+        }
+
         function abrirModalCrear() {
             modoModal = 'POST';
             idEdicion = null;
+            limpiarErrorModal();
             document.getElementById('modalTitulo').innerText = `Crear en /api/${recursoActual}/ (POST)`;
-            document.getElementById('modalTextarea').value = '{\n  \n}';
+            document.getElementById('modalTextarea').value = JSON.stringify(generarPlantillaPost(), null, 2);
             modalBS.show();
         }
 
         function abrirModalEditar(id, filaEncoded) {
             modoModal = 'PUT';
             idEdicion = id;
+            limpiarErrorModal();
             const obj = JSON.parse(decodeURIComponent(filaEncoded));
             delete obj.id;
+            delete obj.usuario_nombre;
             document.getElementById('modalTitulo').innerText = `Editar ID ${id} en /api/${recursoActual}/ (PUT)`;
             document.getElementById('modalTextarea').value = JSON.stringify(obj, null, 2);
             modalBS.show();
         }
 
         async function enviarModal() {
+            limpiarErrorModal();
+            const rawBody = document.getElementById('modalTextarea').value;
+
+            try {
+                JSON.parse(rawBody);
+            } catch (e) {
+                mostrarErrorModal('JSON inválido: revisa comas, comillas dobles y llaves.\n' + e.message);
+                return;
+            }
+
             const url = modoModal === 'POST' ? `/api/${recursoActual}/` : `/api/${recursoActual}/${idEdicion}/`;
             const res = await fetch(url, {
                 method: modoModal,
                 headers: headersAuth(),
-                body: document.getElementById('modalTextarea').value
+                body: rawBody
             });
             const data = await res.json().catch(() => ({}));
             mostrarRespuesta(res.status, data);
+
             if (res.ok) {
                 modalBS.hide();
                 cargarTabla();
+            } else {
+                mostrarErrorModal(`Error HTTP ${res.status}:\n` + JSON.stringify(data, null, 2));
             }
         }
 
