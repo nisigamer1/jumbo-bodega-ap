@@ -1,4 +1,4 @@
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from rest_framework import viewsets, generics
 from rest_framework.permissions import IsAuthenticated
@@ -80,4 +80,6 @@ class AsistenciaViewSet(viewsets.ModelViewSet):
 
 @login_required
 def consola_api(request):
+    if not es_admin(request.user):
+        return redirect('dashboard')
     return render(request, 'api/consola_api.html')
