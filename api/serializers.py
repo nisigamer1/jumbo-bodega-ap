@@ -10,12 +10,26 @@ class EmpleadoAdminSerializer(serializers.ModelSerializer):
         model = Empleado
         fields = '__all__'
 
+    def to_internal_value(self, data):
+        if hasattr(data, 'copy'):
+            data = data.copy()
+            if isinstance(data.get('turno'), str):
+                data['turno'] = data['turno'].strip().upper()
+        return super().to_internal_value(data)
+
 
 class EmpleadoPublicoSerializer(serializers.ModelSerializer):
     """El Usuario normal NO ve datos sensibles (oculta rut y fecha_ingreso)."""
     class Meta:
         model = Empleado
         exclude = ['rut', 'fecha_ingreso']
+
+    def to_internal_value(self, data):
+        if hasattr(data, 'copy'):
+            data = data.copy()
+            if isinstance(data.get('turno'), str):
+                data['turno'] = data['turno'].strip().upper()
+        return super().to_internal_value(data)
 
 
 # --- 2. PRODUCTO (Con validaciones de negocio) ---
